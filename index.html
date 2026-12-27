@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -9,17 +9,107 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/png" href="Screenshot_20261217-151531.jpg">
+  <link rel="apple-touch-icon" href="Screenshot_20261217-151531.jpg">
   <link rel="icon" type="image/png" href="Screenshot_20261217-151531_1.jpg">
   <link rel="apple-touch-icon" href="Screenshot_20261217-151531_1.jpg">
   <link rel="manifest" href="manifest.json">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: sans-serif; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
+    .voice-bar {
+      position: fixed; top: 10px; right: 12px; z-index: 9999;
+      display: flex; gap: 6px; align-items: center;
+    }
+    .lang-sel {
+      background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 50px;
+      padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer; outline: none;
+    }
+    .v-btn {
+      background: #2563eb; color: #fff; border: none; border-radius: 50px;
+      padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 4px;
+    }
+    .v-btn.rec { background: #dc2626; }
+    .v-btn.speak { background: #059669; }
+    #voiceToast {
+      position: fixed; top: 52px; right: 12px; z-index: 9999;
+      background: #1e293b; color: #f8fafc; padding: 8px 12px; border-radius: 10px;
+      font-size: 12px; max-width: 270px; display: none; border: 1px solid #334155;
+    }
   </style>
 </head>
 <body>
-   <iframe src="https://udify.app/chat/iNOjsiIG2HX0rKV6" allow="microphone; clipboard-write"></iframe>
+  <div class="voice-bar">
+    <select id="langSel" class="lang-sel">
+      <option value="uz-UZ">🇺🇿 UZ</option>
+      <option value="ru-RU">🇷🇺 RU</option>
+      <option value="en-US">🇺🇸 EN</option>
+    </select>
+    <button id="micBtn" class="v-btn" onclick="toggleMic()">🎤 Gapirish</button>
+    <button id="speakBtn" class="v-btn speak" onclick="speakClipboard()">🔊 O‘qish</button>
+  </div>
+  <div id="voiceToast"></div>
+
+  <iframe src="https://udify.app/chat/iNOjsItG2hXOrKV6
+  " allow="microphone; clipboard-read; clipboard-write"></iframe>
+
+  <script>
+    const toast = document.getElementById('voiceToast');
+    const micBtn = document.getElementById('micBtn');
+    const langSel = document.getElementById('langSel');
+    let recognition = null, listening = false;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 4000);
+    }
+
+    function toggleMic() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) { showToast("Brauzeringiz ovozni qo'llab-quvvatlamaydi."); return; }
+      if (listening) { recognition.stop(); return; }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = langSel.value;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        listening = true;
+        micBtn.classList.add('rec');
+        micBtn.textContent = '⏹ Stop';
+        showToast("Gapiring (" + langSel.options[langSel.selectedIndex].text + ")...");
+      };
+      recognition.onresult = async (e) => {
+        const text = e.results[0][0].transcript;
+        try { await navigator.clipboard.writeText(text); } catch (err) {}
+        showToast("Nusxalandi: \"" + text + "\" — chatga Paste qiling!");
+      };
+      recognition.onerror = () => showToast("Ovoz eshitilmadi, qayta urinib ko'ring.");
+      recognition.onend = () => {
+        listening = false;
+        micBtn.classList.remove('rec');
+        micBtn.textContent = '🎤 Gapirish';
+      };
+      recognition.start();
+    }
+
+    async function speakClipboard() {
+      if (window.speechSynthesis.speaking) { window.speechSynthesis.cancel(); return; }
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) { showToast("Avval javobni nusxalang (Copy), keyin bosing."); return; }
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = langSel.value;
+        window.speechSynthesis.speak(u);
+        showToast("O'qilmoqda...");
+      } catch (e) {
+        showToast("Javobni nusxalab (Copy), keyin O'qish tugmasini bosing.");
+      }
+    }
+  </script>
 </body>
 </html>
 
